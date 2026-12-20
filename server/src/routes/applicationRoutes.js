@@ -1,38 +1,16 @@
 import { Router } from 'express';
-import {
-  changeStatus,
-  createApplication,
-  deleteApplication,
-  getApplication,
-  listApplications,
-  updateApplication,
-} from '../controllers/applicationController.js';
-import { validate, validateObjectId } from '../middleware/validate.js';
-import {
-  validateCreate,
-  validateStatusChange,
-  validateUpdate,
-} from '../validators/applicationValidators.js';
+import { changeStatus, create, get, list, remove, update } from '../controllers/applicationController.js';
+import { validate, validateId } from '../middleware/validate.js';
+import { validateCreate, validateStatus, validateUpdate } from '../validators/applicationValidators.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 const router = Router();
 
-router
-  .route('/')
-  .get(asyncHandler(listApplications))
-  .post(validate(validateCreate), asyncHandler(createApplication));
-
-router.patch(
-  '/:id/status',
-  validateObjectId(),
-  validate(validateStatusChange),
-  asyncHandler(changeStatus)
-);
-
-router
-  .route('/:id')
-  .get(validateObjectId(), asyncHandler(getApplication))
-  .patch(validateObjectId(), validate(validateUpdate), asyncHandler(updateApplication))
-  .delete(validateObjectId(), asyncHandler(deleteApplication));
+router.get('/', asyncHandler(list));
+router.post('/', validate(validateCreate), asyncHandler(create));
+router.get('/:id', validateId, asyncHandler(get));
+router.patch('/:id', validateId, validate(validateUpdate), asyncHandler(update));
+router.patch('/:id/status', validateId, validate(validateStatus), asyncHandler(changeStatus));
+router.delete('/:id', validateId, asyncHandler(remove));
 
 export default router;

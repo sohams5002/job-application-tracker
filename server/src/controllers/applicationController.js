@@ -1,7 +1,7 @@
 import { Application, STATUSES } from '../models/Application.js';
 import { ApiError } from '../utils/ApiError.js';
 
-const SORTS = {
+const sortOptions = {
   newest: { appliedOn: -1, createdAt: -1 },
   oldest: { appliedOn: 1, createdAt: 1 },
   company: { company: 1, role: 1 },
@@ -9,55 +9,43 @@ const SORTS = {
   updated: { updatedAt: -1 },
 };
 
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/** GET /api/applications?status=&type=&q=&sort= */
-export async function listApplications(req, res) {
+export async function list(req, res) {
   const { status, type, q, sort = 'newest' } = req.query;
   const filter = {};
 
   if (status) {
-    if (!STATUSES.includes(status)) {
-      throw ApiError.badRequest(`status must be one of: ${STATUSES.join(', ')}`);
-    }
+    if (!STATUSES.includes(status)) throw new ApiError(400, `status must be one of ${STATUSES.join(', ')}`);
     filter.status = status;
   }
+
   if (type) {
-    if (!['internship', 'full-time'].includes(type)) {
-      throw ApiError.badRequest('type must be one of: internship, full-time');
-    }
+    if (!['internship', 'full-time'].includes(type)) throw new ApiError(400, 'type must be internship or full-time');
     filter.type = type;
   }
+
   if (q && q.trim()) {
-    const pattern = new RegExp(escapeRegex(q.trim()), 'i');
-    filter.$or = [{ company: pattern }, { role: pattern }, { source: pattern }, { notes: pattern }];
+    const match = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [{ company: match }, { role: match }, { source: match }, { notes: match }];
   }
 
-  const sortSpec = SORTS[sort] ?? SORTS.newest;
-  const applications = await Application.find(filter).sort(sortSpec).lean({ virtuals: false });
-
+  const applications = await Application.find(filter).sort(sortOptions[sort] ?? sortOptions.newest).lean();
   res.json({ count: applications.length, applications });
 }
 
-/** POST /api/applications */
-export async function createApplication(req, res) {
+export async function create(req, res) {
   const application = await Application.create(req.validatedBody);
   res.status(201).json({ application });
 }
 
-/** GET /api/applications/:id */
-export async function getApplication(req, res) {
+export async function get(req, res) {
   const application = await Application.findById(req.params.id);
-  if (!application) throw ApiError.notFound(`No application with id ${req.params.id}`);
+  if (!application) throw new ApiError(404, 'No application with that id');
   res.json({ application });
 }
 
-/** PATCH /api/applications/:id */
-export async function updateApplication(req, res) {
+export async function update(req, res) {
   const application = await Application.findById(req.params.id);
-  if (!application) throw ApiError.notFound(`No application with id ${req.params.id}`);
+  if (!application) throw new ApiError(404, 'No application with that id');
 
   Object.assign(application, req.validatedBody);
   await application.save();
@@ -65,15 +53,12 @@ export async function updateApplication(req, res) {
   res.json({ application });
 }
 
-/** PATCH /api/applications/:id/status */
 export async function changeStatus(req, res) {
   const application = await Application.findById(req.params.id);
-  if (!application) throw ApiError.notFound(`No application with id ${req.params.id}`);
+  if (!application) throw new ApiError(404, 'No application with that id');
 
   const { status } = req.validatedBody;
-  if (application.status === status) {
-    throw ApiError.badRequest(`Application is already in status ${status}`);
-  }
+  if (application.status === status) throw new ApiError(400, `Already marked as ${status}`);
 
   application.status = status;
   await application.save();
@@ -81,15 +66,13 @@ export async function changeStatus(req, res) {
   res.json({ application });
 }
 
-/** DELETE /api/applications/:id */
-export async function deleteApplication(req, res) {
+export async function remove(req, res) {
   const application = await Application.findByIdAndDelete(req.params.id);
-  if (!application) throw ApiError.notFound(`No application with id ${req.params.id}`);
-  res.status(204).send();
+  if (!application) throw new ApiError(404, 'No application with that id');
+  res.status(204).end();
 }
 
-/** GET /api/stats */
-export async function getStats(req, res) {
+export async function stats(req, res) {
   const [statusRows, typeRows] = await Promise.all([
     Application.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
     Application.aggregate([{ $group: { _id: '$type', count: { $sum: 1 } } }]),
@@ -98,7 +81,6 @@ export async function getStats(req, res) {
   const byStatus = Object.fromEntries(STATUSES.map((status) => [status, 0]));
   for (const row of statusRows) byStatus[row._id] = row.count;
 
-  const byType = Object.fromEntries(typeRows.map((row) => [row._id, row.count]));
   const total = statusRows.reduce((sum, row) => sum + row.count, 0);
 
   const startOfToday = new Date();
@@ -117,7 +99,7 @@ export async function getStats(req, res) {
     stats: {
       total,
       byStatus,
-      byType,
+      byType: Object.fromEntries(typeRows.map((row) => [row._id, row.count])),
       active: total - byStatus.Rejected - byStatus.Offer,
       upcomingDeadlines,
     },

@@ -6,34 +6,29 @@ import express from 'express';
 import morgan from 'morgan';
 import applicationRoutes from './routes/applicationRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
-import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { errorHandler, notFound } from './middleware/errorHandler.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const clientDist = path.resolve(__dirname, '../../client/dist');
+const here = path.dirname(fileURLToPath(import.meta.url));
+const clientBuild = path.resolve(here, '../../client/dist');
 
 export function createApp({ logger = true } = {}) {
   const app = express();
 
   app.use(cors());
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json());
   if (logger) app.use(morgan('dev'));
 
   app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
-
   app.use('/api/applications', applicationRoutes);
   app.use('/api/stats', statsRoutes);
 
-  // In production the built React app is served from the same origin, so the
-  // frontend needs no API base URL and there is no CORS hop.
-  if (fs.existsSync(clientDist)) {
-    app.use(express.static(clientDist));
-    app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/api/')) return next();
-      return res.sendFile(path.join(clientDist, 'index.html'));
-    });
+  // same origin in production, so the client needs no API URL
+  if (fs.existsSync(clientBuild)) {
+    app.use(express.static(clientBuild));
+    app.get('*', (req, res, next) => (req.path.startsWith('/api') ? next() : res.sendFile(path.join(clientBuild, 'index.html'))));
   }
 
-  app.use(notFoundHandler);
+  app.use(notFound);
   app.use(errorHandler);
 
   return app;

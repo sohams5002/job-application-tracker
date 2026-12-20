@@ -1,7 +1,4 @@
-/**
- * API tests. Each run starts an in-memory MongoDB (mongodb-memory-server), so
- * the suite never touches a real database.
- */
+// runs against an in-memory MongoDB, never the real one
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import mongoose from 'mongoose';
@@ -192,7 +189,7 @@ describe('PATCH /api/applications/:id/status', () => {
       .send({ status: 'Applied' });
 
     assert.equal(res.status, 400);
-    assert.match(res.body.error.message, /already/);
+    assert.match(res.body.error.message, /Already/);
   });
 });
 
@@ -256,6 +253,6 @@ describe('unknown routes', () => {
   it('returns a JSON 404', async () => {
     const res = await request(app).get('/api/nope');
     assert.equal(res.status, 404);
-    assert.match(res.body.error.message, /Route not found/);
+    assert.match(res.body.error.message, /No route/);
   });
 });
