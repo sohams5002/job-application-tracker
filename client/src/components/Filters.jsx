@@ -1,4 +1,4 @@
-const STATUSES = ['Applied', 'Assessment', 'Interview', 'Offer', 'Rejected'];
+const statuses = ['Applied', 'Assessment', 'Interview', 'Offer', 'Rejected'];
 
 export default function Filters({ filters, onChange, onNew }) {
   const set = (field) => (event) => onChange({ ...filters, [field]: event.target.value });
@@ -16,10 +16,8 @@ export default function Filters({ filters, onChange, onNew }) {
 
       <select value={filters.status} onChange={set('status')} aria-label="Filter by status">
         <option value="">All statuses</option>
-        {STATUSES.map((status) => (
-          <option key={status} value={status}>
-            {status}
-          </option>
+        {statuses.map((status) => (
+          <option key={status} value={status}>{status}</option>
         ))}
       </select>
 

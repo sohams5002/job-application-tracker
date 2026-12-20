@@ -1,8 +1,8 @@
-import { formatDate, daysUntil } from '../format.js';
+import { daysUntil, formatDate } from '../format.js';
 
-function Stat({ label, value, tone = '' }) {
+function Stat({ label, value, tone }) {
   return (
-    <div className={`stat ${tone}`}>
+    <div className={`stat ${tone ?? ''}`}>
       <span className="stat-value">{value}</span>
       <span className="stat-label">{label}</span>
     </div>
@@ -12,25 +12,23 @@ function Stat({ label, value, tone = '' }) {
 export default function SummaryStrip({ stats }) {
   if (!stats) return null;
 
-  const { total, byStatus, active, upcomingDeadlines } = stats;
-
   return (
     <section className="summary" aria-label="Summary">
       <div className="summary-stats">
-        <Stat label="Total" value={total} />
-        <Stat label="Active" value={active} />
-        <Stat label="Interviews" value={byStatus.Interview} tone="tone-interview" />
-        <Stat label="Offers" value={byStatus.Offer} tone="tone-offer" />
-        <Stat label="Rejected" value={byStatus.Rejected} tone="tone-rejected" />
+        <Stat label="Total" value={stats.total} />
+        <Stat label="Active" value={stats.active} />
+        <Stat label="Interviews" value={stats.byStatus.Interview} tone="tone-interview" />
+        <Stat label="Offers" value={stats.byStatus.Offer} tone="tone-offer" />
+        <Stat label="Rejected" value={stats.byStatus.Rejected} tone="tone-rejected" />
       </div>
 
       <div className="summary-deadlines">
         <h2>Next deadlines</h2>
-        {upcomingDeadlines.length === 0 ? (
+        {stats.upcomingDeadlines.length === 0 ? (
           <p className="muted">Nothing due. Add a deadline to an application to see it here.</p>
         ) : (
           <ul>
-            {upcomingDeadlines.map((item) => {
+            {stats.upcomingDeadlines.map((item) => {
               const days = daysUntil(item.deadline);
               return (
                 <li key={item._id}>

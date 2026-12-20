@@ -1,4 +1,4 @@
-const STATUS_CLASS = {
+const styles = {
   Applied: 'badge badge-applied',
   Assessment: 'badge badge-assessment',
   Interview: 'badge badge-interview',
@@ -7,5 +7,5 @@ const STATUS_CLASS = {
 };
 
 export default function StatusBadge({ status }) {
-  return <span className={STATUS_CLASS[status] ?? 'badge'}>{status}</span>;
+  return <span className={styles[status] ?? 'badge'}>{status}</span>;
 }

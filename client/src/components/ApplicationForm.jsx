@@ -1,62 +1,36 @@
 import { useState } from 'react';
-import { toDateInputValue } from '../format.js';
+import { toInputDate } from '../format.js';
 
-const STATUSES = ['Applied', 'Assessment', 'Interview', 'Offer', 'Rejected'];
+const statuses = ['Applied', 'Assessment', 'Interview', 'Offer', 'Rejected'];
 
-const emptyForm = {
-  company: '',
-  role: '',
-  type: 'internship',
-  source: '',
-  link: '',
-  appliedOn: new Date().toISOString().slice(0, 10),
-  deadline: '',
-  status: 'Applied',
-  notes: '',
-};
-
-function toFormState(application) {
-  if (!application) return emptyForm;
+function startForm(application) {
   return {
-    company: application.company ?? '',
-    role: application.role ?? '',
-    type: application.type ?? 'internship',
-    source: application.source ?? '',
-    link: application.link ?? '',
-    appliedOn: toDateInputValue(application.appliedOn),
-    deadline: toDateInputValue(application.deadline),
-    status: application.status ?? 'Applied',
-    notes: application.notes ?? '',
+    company: application?.company ?? '',
+    role: application?.role ?? '',
+    type: application?.type ?? 'internship',
+    source: application?.source ?? '',
+    link: application?.link ?? '',
+    appliedOn: application ? toInputDate(application.appliedOn) : new Date().toISOString().slice(0, 10),
+    deadline: toInputDate(application?.deadline),
+    status: application?.status ?? 'Applied',
+    notes: application?.notes ?? '',
   };
 }
 
 export default function ApplicationForm({ application, onCancel, onSave }) {
-  const [form, setForm] = useState(() => toFormState(application));
+  const [form, setForm] = useState(() => startForm(application));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
-  const isEdit = Boolean(application);
-  const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
+  const set = (field) => (event) => setForm({ ...form, [field]: event.target.value });
 
-  async function handleSubmit(event) {
+  async function submit(event) {
     event.preventDefault();
     setSaving(true);
     setErrors({});
 
-    const payload = {
-      company: form.company,
-      role: form.role,
-      type: form.type,
-      source: form.source,
-      link: form.link,
-      appliedOn: form.appliedOn || undefined,
-      deadline: form.deadline || null,
-      status: form.status,
-      notes: form.notes,
-    };
-
     try {
-      await onSave(payload, application?._id);
+      await onSave({ ...form, appliedOn: form.appliedOn || undefined, deadline: form.deadline || null }, application?._id);
     } catch (error) {
       setErrors(error.details ?? { form: error.message });
     } finally {
@@ -73,9 +47,9 @@ export default function ApplicationForm({ application, onCancel, onSave }) {
         aria-labelledby="form-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="form-title">{isEdit ? 'Edit application' : 'New application'}</h2>
+        <h2 id="form-title">{application ? 'Edit application' : 'New application'}</h2>
 
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={submit} noValidate>
           <div className="grid">
             <label>
               <span>Company *</span>
@@ -101,10 +75,8 @@ export default function ApplicationForm({ application, onCancel, onSave }) {
             <label>
               <span>Status</span>
               <select value={form.status} onChange={set('status')}>
-                {STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
+                {statuses.map((status) => (
+                  <option key={status} value={status}>{status}</option>
                 ))}
               </select>
               {errors.status ? <em className="field-error">{errors.status}</em> : null}
@@ -148,7 +120,7 @@ export default function ApplicationForm({ application, onCancel, onSave }) {
               Cancel
             </button>
             <button type="submit" className="button primary" disabled={saving}>
-              {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add application'}
+              {saving ? 'Saving…' : application ? 'Save changes' : 'Add application'}
             </button>
           </div>
         </form>

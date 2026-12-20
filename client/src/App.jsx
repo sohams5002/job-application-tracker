@@ -5,71 +5,71 @@ import ApplicationList from './components/ApplicationList.jsx';
 import Filters from './components/Filters.jsx';
 import SummaryStrip from './components/SummaryStrip.jsx';
 
-const defaultFilters = { status: '', type: '', q: '', sort: 'newest' };
+const noFilters = { status: '', type: '', q: '', sort: 'newest' };
 
 export default function App() {
   const [applications, setApplications] = useState([]);
   const [stats, setStats] = useState(null);
-  const [filters, setFilters] = useState(defaultFilters);
+  const [filters, setFilters] = useState(noFilters);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [formFor, setFormFor] = useState(undefined); // undefined = closed, null = create, object = edit
+  const [editing, setEditing] = useState(undefined);
 
-  const load = useCallback(async () => {
+  const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [list, statsResponse] = await Promise.all([api.listApplications(filters), api.getStats()]);
+      const [list, summary] = await Promise.all([api.listApplications(filters), api.getStats()]);
       setApplications(list.applications);
-      setStats(statsResponse.stats);
+      setStats(summary.stats);
       setError('');
-    } catch (requestError) {
-      setError(requestError.message);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   }, [filters]);
 
   useEffect(() => {
-    const timer = setTimeout(load, filters.q ? 250 : 0);
+    const timer = setTimeout(refresh, filters.q ? 250 : 0);
     return () => clearTimeout(timer);
-  }, [load, filters.q]);
+  }, [refresh, filters.q]);
 
   function flash(message) {
     setNotice(message);
     setTimeout(() => setNotice(''), 3000);
   }
 
-  async function handleSave(payload, id) {
+  async function save(data, id) {
     if (id) {
-      await api.updateApplication(id, payload);
+      await api.updateApplication(id, data);
       flash('Application updated');
     } else {
-      await api.createApplication(payload);
+      await api.createApplication(data);
       flash('Application added');
     }
-    setFormFor(undefined);
-    await load();
+    setEditing(undefined);
+    await refresh();
   }
 
-  async function handleStatusChange(application, status) {
+  async function move(item, status) {
     try {
-      await api.changeStatus(application._id, status);
-      flash(`${application.company} moved to ${status}`);
-      await load();
-    } catch (requestError) {
-      setError(requestError.message);
+      await api.changeStatus(item._id, status);
+      flash(`${item.company} moved to ${status}`);
+      await refresh();
+    } catch (err) {
+      setError(err.message);
     }
   }
 
-  async function handleDelete(application) {
-    if (!window.confirm(`Delete the application for ${application.company}?`)) return;
+  async function remove(item) {
+    if (!window.confirm(`Delete the application for ${item.company}?`)) return;
     try {
-      await api.deleteApplication(application._id);
+      await api.deleteApplication(item._id);
       flash('Application deleted');
-      await load();
-    } catch (requestError) {
-      setError(requestError.message);
+      await refresh();
+    } catch (err) {
+      setError(err.message);
     }
   }
 
@@ -78,44 +78,25 @@ export default function App() {
       <header className="header">
         <div>
           <h1>Application Tracker</h1>
-          <p className="muted">
-            Every application, its status history and what is due next, in one place.
-          </p>
+          <p className="muted">Every application, its status history and what is due next, in one place.</p>
         </div>
       </header>
 
       <SummaryStrip stats={stats} />
 
-      <Filters filters={filters} onChange={setFilters} onNew={() => setFormFor(null)} />
+      <Filters filters={filters} onChange={setFilters} onNew={() => setEditing(null)} />
 
-      {error ? (
-        <div className="banner error" role="alert">
-          {error}
-        </div>
-      ) : null}
-      {notice ? (
-        <div className="banner success" role="status">
-          {notice}
-        </div>
-      ) : null}
+      {error ? <div className="banner error" role="alert">{error}</div> : null}
+      {notice ? <div className="banner success" role="status">{notice}</div> : null}
 
-      {loading && applications.length === 0 ? (
+      {loading && !applications.length ? (
         <p className="muted">Loading applications…</p>
       ) : (
-        <ApplicationList
-          applications={applications}
-          onStatusChange={handleStatusChange}
-          onEdit={(application) => setFormFor(application)}
-          onDelete={handleDelete}
-        />
+        <ApplicationList applications={applications} onStatusChange={move} onEdit={setEditing} onDelete={remove} />
       )}
 
-      {formFor !== undefined ? (
-        <ApplicationForm
-          application={formFor}
-          onCancel={() => setFormFor(undefined)}
-          onSave={handleSave}
-        />
+      {editing !== undefined ? (
+        <ApplicationForm application={editing} onCancel={() => setEditing(undefined)} onSave={save} />
       ) : null}
 
       <footer className="footer muted small">

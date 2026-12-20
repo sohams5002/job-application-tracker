@@ -1,21 +1,20 @@
 # Application Tracker
 
-A small full-stack application for keeping a job hunt in one place: every application, the date it went out, the company's deadline, the current status, and a history of how that status changed. It replaces the spreadsheet-plus-notes-app arrangement most people use while applying, and it answers the two questions that actually matter each morning: what is still active, and what is due next.
+A small app for keeping a job hunt in one place. Every application, the date it went out, the deadline, the current status, and how that status got there. It replaces the spreadsheet-and-notes-app setup, and answers the two questions that come up every morning: what is still live, and what is due next.
 
-Built as a MERN project: MongoDB for storage, Express and Node.js for the API, React for the interface.
+Built with MongoDB, Express, React and Node.
 
 ![Dashboard](docs/screenshots/01-dashboard.png)
 
-## Features
+## What it does
 
-- **Application list** with live filters by status and type, free-text search across company, role, source and notes, and sorting by newest, oldest, deadline or company name.
-- **Create and edit** applications through a form with client-side layout and server-side validation; field-level errors are shown next to the field that failed.
-- **Status changes** through a dedicated control that moves an application between `Applied`, `Assessment`, `Interview`, `Offer` and `Rejected`, and appends a timestamped entry to the application's history on every change.
-- **Status history** per application, shown by expanding a row, so the timeline of a single application is visible without leaving the list.
-- **Summary strip** with counts per status (total, active, interviews, offers, rejected) and the next three upcoming deadlines.
-- **Seed script** with synthetic data so the app can be run and demonstrated without any real personal data.
-- **API tests** covering the create, read, filter, update, status-change, delete and stats paths, including the error cases.
-- **Responsive layout** that works down to phone width.
+- Lists applications with filters by status and type, a search box, and sorting by newest, oldest, deadline or company.
+- Adds and edits applications through a form. The API validates the input and the field errors appear under the fields that failed.
+- Moves an application between Applied, Assessment, Interview, Offer and Rejected. Every move is appended to that application's history with a timestamp.
+- Shows the history for a single application by expanding its row.
+- Keeps a summary at the top: counts per status, plus the next three deadlines.
+- Ships with a seed script of fourteen fake applications, so it can be run without real data.
+- Has API tests for the main paths and the error cases.
 
 ## Screenshots
 
@@ -27,229 +26,155 @@ Built as a MERN project: MongoDB for storage, Express and Node.js for the API, R
 | --- | --- | --- |
 | ![Validation errors](docs/screenshots/04-validation-errors.png) | ![Filtered view](docs/screenshots/05-filtered-view.png) | ![Mobile](docs/screenshots/06-mobile.png) |
 
-## Technologies
+## Stack
 
-| Layer | Technology | Why |
-| --- | --- | --- |
-| Database | MongoDB 7 with Mongoose 8 | Documents fit an application record naturally, and the embedded `history` array keeps a status timeline without a second collection. |
-| API | Node.js 18+, Express 4 | Small surface, explicit middleware chain, easy to read top to bottom. |
-| Validation | Hand-written validator module | The rules are short, and keeping them in one file makes them easier to follow than a declarative schema library for this size. |
-| Frontend | React 18 with Vite | Component state is enough here; no router or global store is needed for a single screen. |
-| Tests | `node:test`, Supertest, `mongodb-memory-server` | Real HTTP requests against a real MongoDB, with nothing to install or clean up between runs. |
+- Node.js and Express for the API.
+- MongoDB with Mongoose. One collection, with the status history embedded in the application document.
+- React 18 with Vite for the frontend. No router and no state library; it is one screen.
+- `node:test` and Supertest for the API tests, against an in-memory MongoDB.
 
-## Architecture
+## How it fits together
 
 ```
-React (Vite)  ──HTTP/JSON──▶  Express routes  ──▶  controllers  ──▶  Mongoose model  ──▶  MongoDB
-                                     │                  │
-                               validation          error handler
-                               middleware          (single JSON shape)
+React ──HTTP/JSON──▶ Express routes ──▶ controllers ──▶ Mongoose model ──▶ MongoDB
+                          │                 │
+                    validation          error handler
 ```
 
-The frontend is a single page. It calls the API through one small `fetch` wrapper, keeps the list and the summary in component state, and re-fetches after every mutation so the screen always reflects what the database holds. In production Express serves the built React bundle from the same origin, so there is no separate frontend server and no CORS hop.
+Routes only declare paths and middleware. The controllers do the work. The model owns the schema and the rule that appends to history. Every thrown error goes through one handler that returns `{ "error": { "message", "details" } }`.
 
-The API is deliberately layered: routes only declare paths and attach middleware, controllers hold the request logic, the model owns the schema and the history rule, and one error handler turns every thrown error into the same JSON shape.
+In production Express also serves the built React bundle, so there is one process and no CORS.
 
 ```
-job-application-tracker/
-├── client/
-│   ├── index.html                  Vite entry page
-│   ├── vite.config.js              Dev server and /api proxy to :5000
-│   └── src/
-│       ├── main.jsx                React root
-│       ├── App.jsx                 Page state: filters, loading, errors, modal
-│       ├── format.js               Date formatting and "days until" helpers
-│       ├── api/client.js           fetch wrapper + typed error class
-│       ├── components/
-│       │   ├── SummaryStrip.jsx    Counts and next three deadlines
-│       │   ├── Filters.jsx         Search, status, type, sort, new button
-│       │   ├── ApplicationList.jsx Rows, expandable history, status control
-│       │   ├── ApplicationForm.jsx Create/edit modal with field errors
-│       │   └── StatusBadge.jsx     Status pill with its colour
-│       └── styles.css              All styling, no CSS framework
-├── server/
-│   ├── .env.example                MONGO_URI and PORT
-│   ├── seed/seed.js                Synthetic data (14 applications)
-│   ├── tests/applications.test.js  API tests against in-memory MongoDB
-│   └── src/
-│       ├── server.js               Loads env, connects DB, starts HTTP server
-│       ├── app.js                  Express app, middleware, route mounting
-│       ├── config/db.js            Mongoose connect/disconnect
-│       ├── models/Application.js   Schema, enums, indexes, history hook
-│       ├── routes/                 applicationRoutes.js, statsRoutes.js
-│       ├── controllers/            applicationController.js (all handlers)
-│       ├── validators/             Request body validation rules
-│       ├── middleware/             validate.js, errorHandler.js
-│       └── utils/                  ApiError, asyncHandler
-├── docs/screenshots/               Screenshots used in this README
-├── package.json                    Root scripts that delegate to client/server
-└── .gitignore
+client/            React app (Vite)
+  src/App.jsx      page state: filters, list, modal
+  src/components/  summary strip, filters, list, form, status badge
+  src/api/         fetch wrapper
+server/
+  src/app.js       Express setup and route mounting
+  src/models/      Application schema and the history hook
+  src/controllers/ handlers
+  src/routes/      path definitions
+  src/validators/  request body rules
+  src/middleware/  validation and error handling
+  seed/seed.js     fake data
+  tests/           API tests
+docs/screenshots/  images used here
 ```
 
 ## Data model
 
-One collection, `applications`, one document per application.
+One document per application.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `company` | string, required | Trimmed, max 120 characters. |
-| `role` | string, required | Trimmed, max 160 characters. |
-| `type` | string, required | `internship` or `full-time`. |
-| `source` | string | Where the application came from, e.g. LinkedIn. |
-| `link` | string | Optional posting URL; must be `http(s)` if present. |
-| `appliedOn` | date | Defaults to now. |
+| `company` | string | Required, up to 120 characters. |
+| `role` | string | Required, up to 160 characters. |
+| `type` | string | `internship` or `full-time`. |
+| `source` | string | Where it came from, e.g. LinkedIn. |
+| `link` | string | Optional, must be http or https. |
+| `appliedOn` | date | Defaults to today. |
 | `deadline` | date or null | Optional. |
-| `status` | string | One of `Applied`, `Assessment`, `Interview`, `Offer`, `Rejected`; defaults to `Applied`. |
-| `notes` | string | Free text, max 2000 characters. |
-| `history` | array of `{ status, changedAt }` | Appended automatically on every status change. |
-| `createdAt` / `updatedAt` | date | Managed by Mongoose timestamps. |
+| `status` | string | Applied, Assessment, Interview, Offer or Rejected. Defaults to Applied. |
+| `notes` | string | Free text, up to 2000 characters. |
+| `history` | array | `{ status, changedAt }`, appended on every status change. |
 
-Example document:
-
-```json
-{
-  "_id": "658f1c2a9b1e4a0012a3b4c5",
-  "company": "Northwind Analytics",
-  "role": "Backend Engineering Intern",
-  "type": "internship",
-  "source": "LinkedIn",
-  "link": "https://example.com/northwind/backend-intern",
-  "appliedOn": "2026-11-29T03:30:00.000Z",
-  "deadline": null,
-  "status": "Interview",
-  "notes": "Two rounds: a 45-minute API design chat, then a take-home.",
-  "history": [
-    { "status": "Applied", "changedAt": "2026-11-29T03:30:00.000Z" },
-    { "status": "Assessment", "changedAt": "2026-12-04T03:30:00.000Z" },
-    { "status": "Interview", "changedAt": "2026-12-16T03:30:00.000Z" }
-  ],
-  "createdAt": "2026-11-29T03:30:00.000Z",
-  "updatedAt": "2026-12-16T03:30:00.000Z"
-}
-```
-
-The history rule lives in a Mongoose `pre('save')` hook rather than in the controller. That way a status change is recorded whether it arrives through `PATCH /api/applications/:id/status`, through a general `PATCH /api/applications/:id`, or from a future import script.
+The history append lives in a `pre('save')` hook, so a status change is recorded whether it comes from `PATCH /:id/status`, from a general `PATCH /:id`, or from anything else that saves the document.
 
 ## API
 
-Base URL: `/api`. All responses are JSON. Errors always look like `{ "error": { "message": "...", "details": { ... } } }`.
-
-| Method | Path | Purpose |
+| Method | Path | What it does |
 | --- | --- | --- |
-| `GET` | `/api/applications` | List applications. Query: `status`, `type`, `q` (search), `sort` (`newest`, `oldest`, `deadline`, `company`, `updated`). |
-| `POST` | `/api/applications` | Create one. Returns `201` with the created document. |
-| `GET` | `/api/applications/:id` | Fetch one. `404` if it does not exist. |
-| `PATCH` | `/api/applications/:id` | Update any subset of fields. |
-| `PATCH` | `/api/applications/:id/status` | Change status and append a history entry. Body: `{ "status": "Interview" }`. |
-| `DELETE` | `/api/applications/:id` | Delete one. Returns `204`. |
-| `GET` | `/api/stats` | `total`, `byStatus`, `byType`, `active` and the next three upcoming deadlines. |
-| `GET` | `/api/health` | Liveness check. |
-
-Status codes used: `200` success, `201` created, `204` deleted, `400` validation or malformed input, `404` unknown id or route, `409` duplicate key, `500` unexpected server error.
-
-Examples:
+| GET | `/api/applications` | List. Query: `status`, `type`, `q`, `sort` (`newest`, `oldest`, `deadline`, `company`, `updated`). |
+| POST | `/api/applications` | Create. |
+| GET | `/api/applications/:id` | Fetch one. |
+| PATCH | `/api/applications/:id` | Update fields. |
+| PATCH | `/api/applications/:id/status` | Change status and append history. |
+| DELETE | `/api/applications/:id` | Delete. |
+| GET | `/api/stats` | Counts per status and the next three deadlines. |
 
 ```bash
-# list, filtered and sorted
 curl "http://localhost:5000/api/applications?status=Interview&sort=deadline"
 
-# create
-curl -X POST http://localhost:5000/api/applications \
-  -H 'Content-Type: application/json' \
-  -d '{"company":"Acme","role":"Backend Intern","type":"internship","appliedOn":"2026-12-20"}'
-
-# move an application forward
 curl -X PATCH http://localhost:5000/api/applications/<id>/status \
-  -H 'Content-Type: application/json' \
-  -d '{"status":"Assessment"}'
+  -H 'Content-Type: application/json' -d '{"status":"Assessment"}'
 ```
 
-## Setup and installation
+Errors come back as `400` for bad input, `404` for an unknown id or route, `409` for a duplicate key.
 
-Requirements: Node.js 18 or newer, and either a local MongoDB server or a free MongoDB Atlas cluster.
+## Setup
+
+You need Node 18 or newer and a MongoDB server, local or Atlas.
 
 ```bash
 git clone <repository-url>
 cd job-application-tracker
-
-# install both workspaces (server and client)
-npm run setup
+npm run setup                       # installs server and client
+cp server/.env.example server/.env  # then set MONGO_URI if needed
 ```
 
-Create the environment file. `.env.example` sits in `server/`:
+`.env` is git-ignored. The defaults point at `mongodb://127.0.0.1:27017/job_tracker` on port 5000.
+
+## Running it
+
+During development, two terminals:
 
 ```bash
-cp server/.env.example server/.env
-# then edit server/.env if your MongoDB is not on the default local port
+npm run dev:server   # API on :5000
+npm run dev:client   # React on :5173, /api proxied to :5000
 ```
 
-If you are using Atlas, paste the connection string into `MONGO_URI`. Nothing else needs configuring, and the file is git-ignored.
-
-## Running the application
-
-**Development** (two terminals, with Vite's hot reload and a proxy from `/api` to port 5000):
+Or build the client and run one process:
 
 ```bash
-npm run dev:server     # Express API on http://localhost:5000
-npm run dev:client     # React app on http://localhost:5173
+npm run build
+npm start            # everything on http://localhost:5000
 ```
 
-**Production-style** (one process, Express serves the built React app):
+Seed data (this clears the applications collection first):
 
 ```bash
-npm run build          # builds client/dist
-npm start              # serves API + UI on http://localhost:5000
+npm run seed
 ```
 
-**Seed the database** with 14 synthetic applications (fictional companies, no personal data):
-
-```bash
-npm run seed           # refuses to overwrite an existing collection
-npm run seed -- --force
-```
-
-## Testing
+## Tests
 
 ```bash
 npm test
 ```
 
-The suite starts an in-memory MongoDB through `mongodb-memory-server`, so it does not touch the database you are using for the app. The first run downloads a MongoDB binary (about 100 MB) and caches it; later runs are fast.
+The suite starts its own in-memory MongoDB, so it never touches your data. The first run downloads a MongoDB binary (about 100 MB) and caches it.
 
-Covered: creation with defaults and initial history entry, required-field and enum validation, malformed JSON, listing with status/type filters and text search, `404` and `400` on bad ids, partial updates, status changes appending history in order, rejection of an invalid or no-op status change, delete followed by `404`, stats counts and the upcoming-deadline rule, and the JSON `404` for unknown routes.
+It covers creating with defaults and the first history entry, required fields and bad enum values, malformed JSON, filters and search, unknown and malformed ids, partial updates, status changes appending history in order, a repeated status being rejected, delete followed by 404, and the stats counts and deadline rule.
 
-The user interface was exercised end to end against the running app (create, status change, expand history, delete, filter, search, form validation) while taking the screenshots in this README.
+I also clicked through the UI against the running app while taking the screenshots: create, change status, open the history, delete, filter, search, and submit the form empty to see the field errors.
 
 ## Known limitations
 
-- **Single user, no authentication.** There is no login, so it is meant to run locally or behind something that already handles access. Adding auth would mean a `user` reference on the model and a filter on every query.
-- **No pagination.** The list returns everything that matches. That is fine for a few hundred applications; a real deployment would add `limit`/`skip` or cursor paging.
-- **Search is a case-insensitive regular expression, not a text index.** Simple and predictable for this size, but it will not rank results and it does not stem words.
-- **Deadlines are dates without a time or timezone.** "Due today" means the calendar date in the server's timezone, which is deliberate for deadlines but would need care if the app were used across timezones.
-- **Delete uses the browser's `confirm()` dialog** rather than a custom modal, and there is no undo.
-- **History entries cannot be edited or removed.** The array is append-only by design.
-- **No automated UI tests in the repository.** The interface was verified manually; the automated coverage is on the API.
-- **One collection only.** Notes, contacts and interview rounds are free text rather than their own records.
+- No login. It is a single-user app, meant to run locally or behind something that already handles access.
+- No pagination; the list returns everything that matches.
+- Search is a case-insensitive regex, not a text index, so it does not rank or stem.
+- Deadlines are plain dates with no time or timezone.
+- Delete uses the browser's confirm dialog, and there is no undo.
+- Only the API is covered by automated tests; the UI was checked by hand.
 
 ## AI development experience with Code0
 
-> **To be completed by Soham.** This section must describe 3 to 5 real development activities where Code0 was used, what it suggested, what was checked independently, and how it turned out. Write it from your own Code0 sessions; do not invent entries.
+> **Soham: fill this in from your own Code0 sessions before submitting.** Frigga asks for 3 to 5 activities, with what Code0 suggested, what you checked yourself, and the result.
 
-Suggested structure for each entry:
-
-**1. <Activity, e.g. understanding the status-history rule>**
+**1. Activity**
 - What I asked Code0:
 - What it suggested:
-- What I verified independently:
+- What I checked:
 - Outcome:
 
-**2. <Activity, e.g. writing the validation middleware>**
+**2. Activity**
 
-**3. <Activity, e.g. debugging a failing test>**
+**3. Activity**
 
-**4. <Activity, e.g. reviewing the React component state flow>**
+**4. Activity**
 
-**5. <Activity, e.g. refactoring the controller>**
+**5. Activity**
 
 ## License
 
