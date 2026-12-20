@@ -11,6 +11,16 @@ const sortOptions = {
 
 export async function list(req, res) {
   const { status, type, q, sort = 'newest' } = req.query;
+  const limit = req.query.limit === undefined ? 20 : Number(req.query.limit);
+  const skip = req.query.skip === undefined ? 0 : Number(req.query.skip);
+
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    throw new ApiError(400, 'limit must be a positive integer no greater than 100');
+  }
+  if (!Number.isSafeInteger(skip) || skip < 0) {
+    throw new ApiError(400, 'skip must be a non-negative integer');
+  }
+
   const filter = {};
 
   if (status) {
@@ -28,8 +38,15 @@ export async function list(req, res) {
     filter.$or = [{ company: match }, { role: match }, { source: match }, { notes: match }];
   }
 
-  const applications = await Application.find(filter).sort(sortOptions[sort] ?? sortOptions.newest).lean();
-  res.json({ count: applications.length, applications });
+  const [applications, total] = await Promise.all([
+    Application.find(filter)
+      .sort(sortOptions[sort] ?? sortOptions.newest)
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Application.countDocuments(filter),
+  ]);
+  res.json({ count: applications.length, total, applications });
 }
 
 export async function create(req, res) {

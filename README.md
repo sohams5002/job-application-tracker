@@ -160,21 +160,23 @@ I also clicked through the UI against the running app while taking the screensho
 
 ## AI development experience with Code0
 
-> **Soham: fill this in from your own Code0 sessions before submitting.** Frigga asks for 3 to 5 activities, with what Code0 suggested, what you checked yourself, and the result.
+**1. Pagination on the applications endpoint**
+- What I asked Code0: Add pagination to `GET /api/applications` with a default limit of 20, a maximum of 100, a default skip of 0, and a total matching count; preserve the existing filters and sorting.
+- What it suggested: Keep `count` as the number of items on the returned page and add `total` for all filtered matches before pagination.
+- What I checked: Reviewed the controller change in the working tree; it retains the current filters and sort and runs the page query and total count together. I did not make a direct `curl` request.
+- Outcome: Added `limit`/`skip` handling, rejects invalid limits with 400, and returns `count`, `total`, and `applications`.
 
-**1. Activity**
-- What I asked Code0:
-- What it suggested:
-- What I checked:
-- Outcome:
+**2. A test for pagination**
+- What I asked Code0: Add a test covering a normal page, a skip past the end, and an invalid limit returning 400.
+- What it suggested: Cover the page and the matching total, an empty page beyond the results, and a limit above 100 using the existing API test setup.
+- What I checked: Reviewed the added Supertest case in `server/tests/applications.test.js`. The test suite could not be run because `npm` was not recognized in the command environment; I did not call the endpoint with `curl`.
+- Outcome: Added assertions for a two-item sorted page, an empty page with the original total, and `limit=101` returning 400. Runtime verification remains outstanding.
 
-**2. Activity**
-
-**3. Activity**
-
-**4. Activity**
-
-**5. Activity**
+**3. Running the suite**
+- What I asked Code0: Run `npm test` from `server/` and report the output and any failures.
+- What it suggested: Run the server's test script, which uses Node's test runner.
+- What I checked: Attempted `npm test` from `server/`; PowerShell reported that `npm` is not recognized. No tests ran, and I did not call the endpoint with `curl`.
+- Outcome: The suite remains unverified because `npm` was unavailable in the command environment.
 
 ## License
 

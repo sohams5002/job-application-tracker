@@ -91,6 +91,23 @@ describe('GET /api/applications', () => {
     assert.equal(res.body.count, 3);
   });
 
+  it('paginates results and rejects a limit above 100', async () => {
+    const page = await request(app).get('/api/applications?limit=2&skip=1&sort=company');
+    assert.equal(page.status, 200);
+    assert.equal(page.body.count, 2);
+    assert.equal(page.body.total, 3);
+    assert.deepEqual(page.body.applications.map(({ company }) => company), ['Beta', 'Gamma']);
+
+    const pastEnd = await request(app).get('/api/applications?limit=2&skip=5');
+    assert.equal(pastEnd.status, 200);
+    assert.equal(pastEnd.body.count, 0);
+    assert.equal(pastEnd.body.total, 3);
+    assert.deepEqual(pastEnd.body.applications, []);
+
+    const invalidLimit = await request(app).get('/api/applications?limit=101');
+    assert.equal(invalidLimit.status, 400);
+  });
+
   it('filters by status and type', async () => {
     const byStatus = await request(app).get('/api/applications?status=Applied');
     assert.equal(byStatus.body.count, 2);
